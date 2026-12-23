@@ -1,4 +1,157 @@
 return {
+	['document'] = {
+		label = 'Document',
+		weight = 100,
+		close = true,
+		stack = false, 
+		description = 'Document',
+		client = { image = 'document.png' }
+	},
+	['chemical'] = {
+		label = 'chemical',
+		weight = 100,
+		stack = true,
+		close = true,
+		description = 'Used for disinfection or mixing medicine.',
+		client = { image = 'chemical.png' }
+	},
+	['dolipane'] = {
+		label = 'dolipane',
+		weight = 100,
+		stack = true,
+		close = true,
+		description = '',
+		client = { image = 'dolipane.png' }
+	},
+	['hose'] = {
+		label = 'Hose',
+		weight = 100,
+		stack = true,
+		close = true,
+		description = '',
+		client = { image = 'Hose.png' }
+	},
+	['lighter1'] = {
+		label = 'lighter A',
+		weight = 100,
+		stack = true,
+		close = true,
+		description = '',
+		client = { image = 'lighter1.png' }
+	},
+	['lighter2'] = {
+		label = 'lighter B',
+		weight = 100,
+		stack = true,
+		close = true,
+		description = '',
+		client = { image = 'lighter2.png' }
+	},
+	['lighter3'] = {
+		label = 'lighter C',
+		weight = 100,
+		stack = true,
+		close = true,
+		description = '',
+		client = { image = 'lighter3.png' }
+	},
+	['prescription'] = {
+		label = 'Prescription',
+		weight = 100,
+		close = true,
+		stack = false, 
+		description = 'Prescription',
+		client = { image = 'prescription.png' }
+	},
+	['alcohol'] = {
+		label = 'alcohol',
+		weight = 100,
+		stack = true,
+		close = true,
+		description = 'Used for disinfection or mixing medicine.',
+		client = { image = 'alchol.png' }
+	},
+
+	['hwater'] = {
+		label = 'Purified Water',
+		weight = 100,
+		stack = true,
+		close = true,
+		description = 'Purified water used for chemical mixtures.',
+		client = { image = 'hwater.png' }
+	},
+	['herbs'] = {
+		label = 'Herbs',
+		weight = 100,
+		stack = true,
+		close = true,
+		description = 'Medicinal herbs for natural remedies.',
+		client = { image = 'herbs.png' }
+	},
+	['sugar'] = {
+		label = 'Sugar',
+		weight = 100,
+		stack = true,
+		close = true,
+		description = 'Sweet crystalline substance used in mixtures.',
+		client = { image = 'sugar.png' }
+	},
+	['doliprane'] = {
+		label = 'Doliprane',
+		weight = 100,
+		stack = true,
+		close = true,
+		description = 'Pain relief medicine.',
+		client = { image = 'doliprane.png' }
+	},
+	['dstress'] = {
+		label = 'Dstress',
+		weight = 100,
+		stack = true,
+		close = true,
+		description = 'Calming medicine for stress.',
+		client = { image = 'dstress.png' }
+	},
+	['flexen'] = {
+		label = 'Flexen',
+		weight = 100,
+		stack = true,
+		close = true,
+		description = 'Anti-inflammatory medicine.',
+		client = { image = 'flexen.png' }
+	},
+	['glycogen'] = {
+		label = 'Glycogen',
+		weight = 100,
+		stack = true,
+		close = true,
+		description = 'Energy supplement.',
+		client = { image = 'glycogen.png' }
+	},
+	['nicardipine'] = {
+		label = 'Nicardipine',
+		weight = 100,
+		stack = true,
+		close = true,
+		description = 'Cardiovascular medicine.',
+		client = { image = 'nicardipine.png' }
+	},
+	['rhumix'] = {
+		label = 'Rhumix',
+		weight = 100,
+		stack = true,
+		close = true,
+		description = 'Cold relief medicine.',
+		client = { image = 'rhumix.png' }
+	},
+	['diclo'] = {
+		label = 'Diclo',
+		weight = 100,
+		stack = true,
+		close = true,
+		description = 'Painkiller and anti-inflammatory.',
+		client = { image = 'diclo.png' }
+	},
 	['testburger'] = {
 		label = 'Test Burger',
 		weight = 220,
@@ -221,5 +374,411 @@ return {
 	['scrapmetal'] = {
 		label = 'Scrap Metal',
 		weight = 80,
+	},
+
+	["alive_chicken"] = {
+		label = "Living chicken",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["aloe_vera"] = {
+		label = "Aloe Vera",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["amoxicillin"] = {
+		label = "Amoxicillin",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["antibiotic"] = {
+		label = "Antibiotic",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["antiseptic"] = {
+		label = "Antiseptic",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["aspirin"] = {
+		label = "Aspirin",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["blowpipe"] = {
+		label = "Blowtorch",
+		weight = 2,
+		stack = true,
+		close = true,
+	},
+
+	["bread"] = {
+		label = "Bread",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["caffeine"] = {
+		label = "Caffeine",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["cannabis"] = {
+		label = "Cannabis",
+		weight = 3,
+		stack = true,
+		close = true,
+	},
+
+	["carokit"] = {
+		label = "Body Kit",
+		weight = 3,
+		stack = true,
+		close = true,
+	},
+
+	["carotool"] = {
+		label = "Tools",
+		weight = 2,
+		stack = true,
+		close = true,
+	},
+
+	["chamomile"] = {
+		label = "Chamomile",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["clothe"] = {
+		label = "Cloth",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["copper"] = {
+		label = "Copper",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["cough_syrup"] = {
+		label = "Cough Syrup",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["cutted_wood"] = {
+		label = "Cut wood",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["diamond"] = {
+		label = "Diamond",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["energy_booster"] = {
+		label = "Energy Booster",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["essence"] = {
+		label = "Gas",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["ethanol"] = {
+		label = "Ethanol",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["fabric"] = {
+		label = "Fabric",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["fish"] = {
+		label = "Fish",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["fixkit"] = {
+		label = "Repair Kit",
+		weight = 3,
+		stack = true,
+		close = true,
+	},
+
+	["fixtool"] = {
+		label = "Repair Tools",
+		weight = 2,
+		stack = true,
+		close = true,
+	},
+
+	["gazbottle"] = {
+		label = "Gas Bottle",
+		weight = 2,
+		stack = true,
+		close = true,
+	},
+
+	["glucose"] = {
+		label = "Glucose",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["gold"] = {
+		label = "Gold",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["herbal_extract"] = {
+		label = "Herbal Extract",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["honey"] = {
+		label = "Honey",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["iron"] = {
+		label = "Iron",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["marijuana"] = {
+		label = "Marijuana",
+		weight = 2,
+		stack = true,
+		close = true,
+	},
+
+	["medikit"] = {
+		label = "Medikit",
+		weight = 2,
+		stack = true,
+		close = true,
+	},
+
+	["melatonin"] = {
+		label = "Melatonin",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["packaged_chicken"] = {
+		label = "Chicken fillet",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["packaged_plank"] = {
+		label = "Packaged wood",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["painkiller"] = {
+		label = "Painkiller",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["petrol"] = {
+		label = "Oil",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["petrol_raffin"] = {
+		label = "Processed oil",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["preservative"] = {
+		label = "Preservative",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["protein_base"] = {
+		label = "Protein Base",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["sedative"] = {
+		label = "Sedative",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["slaughtered_chicken"] = {
+		label = "Slaughtered chicken",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["sterile_water"] = {
+		label = "Sterile Water",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["stone"] = {
+		label = "Stone",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["vaccine"] = {
+		label = "Vaccine",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["vitamins"] = {
+		label = "Vitamins",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["washed_stone"] = {
+		label = "Washed stone",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["wood"] = {
+		label = "Wood",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["wool"] = {
+		label = "Wool",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["phone_blue"] = {
+		label = "Blue Phone",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["phone_green"] = {
+		label = "Green Phone",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["phone_orange"] = {
+		label = "Orange Phone",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["phone_pink"] = {
+		label = "Pink Phone",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["phone_purple"] = {
+		label = "Purple Phone",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["phone_red"] = {
+		label = "Red Phone",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["phone_black"] = {
+		label = "Black Phone",
+		weight = 1,
+		stack = true,
+		close = true,
+	},
+
+	["phone_yellow"] = {
+		label = "Yellow Phone",
+		weight = 1,
+		stack = true,
+		close = true,
 	},
 }

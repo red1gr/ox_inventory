@@ -27,13 +27,12 @@ export const useItemNotifications = () => {
 const ItemNotification = React.forwardRef(
   (props: { item: ItemNotificationProps; style?: React.CSSProperties }, ref: React.ForwardedRef<HTMLDivElement>) => {
     const slotItem = props.item.item;
-    const itemUrl = getItemUrl(slotItem);
 
     return (
       <div
         className="item-notification-item-box"
         style={{
-          backgroundImage: itemUrl ? `url(${itemUrl})` : 'none',
+          backgroundImage: `url(${getItemUrl(slotItem) || 'none'}`,
           ...props.style,
         }}
         ref={ref}
@@ -55,7 +54,7 @@ export const ItemNotificationsProvider = ({ children }: { children: React.ReactN
   const queue = useQueue<{
     id: number;
     item: ItemNotificationProps;
-    ref: React.RefObject<HTMLDivElement | null>;
+    ref: React.RefObject<HTMLDivElement>;
   }>();
 
   const add = (item: ItemNotificationProps) => {

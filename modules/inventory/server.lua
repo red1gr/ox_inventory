@@ -1,7 +1,6 @@
 if not lib then return end
 
 local Inventory = {}
-local db = require 'modules.mysql.server'
 
 ---@type table<any, OxInventory>
 local Inventories = {}
@@ -15,15 +14,15 @@ OxInventory.__index = OxInventory
 function OxInventory:openInventory(inv)
 	if not self?.player then return end
 
-	inv = inv and inv ~= self and Inventory(inv) or nil --[[@as OxInventory? ]]
-	self.open = inv?.id or self.id
+	inv = Inventory(inv)
 
-    if inv then
-        inv:set('open', true)
-        inv.openedBy[self.id] = true
-    end
+	if not inv then return end
 
-    TriggerEvent('ox_inventory:openedInventory', self.id, inv?.id)
+	inv:set('open', true)
+	inv.openedBy[self.id] = true
+	self.open = inv.id
+
+	TriggerEvent('ox_inventory:openedInventory', self.id, inv.id)
 end
 
 ---Close a player's inventory.
@@ -31,22 +30,21 @@ end
 function OxInventory:closeInventory(noEvent)
 	if not self.player or not self.open then return end
 
-	local inv = self.open ~= self.id and Inventory(self.open)
+	local inv = Inventory(self.open)
 
-    if inv then
-        inv.openedBy[self.id] = nil
-        inv:set('open', false)
-    end
+	if not inv then return end
 
-    self.open = false
-    self.currentShop = nil
-    self.containerSlot = nil
+	inv.openedBy[self.id] = nil
+	inv:set('open', false)
+	self.open = false
+	self.currentShop = nil
+	self.containerSlot = nil
 
 	if not noEvent then
 		TriggerClientEvent('ox_inventory:closeInventory', self.id, true)
 	end
 
-	TriggerEvent('ox_inventory:closedInventory', self.id, inv?.id)
+	TriggerEvent('ox_inventory:closedInventory', self.id, inv.id)
 end
 
 ---@alias updateSlot { item: SlotWithItem | { slot: number }, inventory: string|number }
@@ -95,16 +93,9 @@ end
 
 local GetVehicleNumberPlateText = GetVehicleNumberPlateText
 
----@class OpenInventoryData
----@field id string | number
----@field owner? string | number | boolean
----@field type? string
----@field entityId? number
----@field [string] unknown
-
 ---Atempts to lazily load inventory data from the database or create a new player-owned instance for "personal" stashes
----@param data OpenInventoryData
----@param player OxInventory
+---@param data table
+---@param player table
 ---@param ignoreSecurityChecks boolean
 ---@return OxInventory | false | nil
 local function loadInventoryData(data, player, ignoreSecurityChecks)
@@ -207,7 +198,6 @@ local function loadInventoryData(data, player, ignoreSecurityChecks)
 				inventory = Inventory.Create(stash.name, stash.label or stash.name, 'stash', stash.slots, 0, stash.maxWeight, owner, nil, stash.groups)
                 inventory.coords = stash.coords
                 inventory.distance = stash.distance
-                inventory.instance = stash.instance
 			end
 		end
 	end
@@ -222,8 +212,6 @@ end
 
 setmetatable(Inventory, {
 	__call = function(self, inv, player, ignoreSecurityChecks)
-        if Inventory.Lock then return false end
-
 		if not inv then
 			return self
 		elseif type(inv) == 'table' then
@@ -254,27 +242,6 @@ end
 
 exports('Inventory', getInventory)
 exports('GetInventory', getInventory)
-
----@param invType string
----@param detailed? boolean return the full inventory instead of only the id
----@return (string|number)[] | OxInventory[]
-function Inventory.GetInventories(invType, detailed)
-	if type(invType) ~= 'string' then
-		error(('expected invType to be a string (received %s)'):format(type(invType)))
-	end
-
-	local returnData = {}
-
-	for _, inv in pairs(Inventories) do
-		if inv.type == invType then
-			returnData[#returnData + 1] = detailed and inv or inv.id
-		end
-	end
-
-	return returnData
-end
-
-exports('GetInventories', Inventory.GetInventories)
 
 ---@param inv inventory
 ---@param owner? string | number
@@ -318,9 +285,9 @@ function Inventory.CloseAll(inv, ignoreId)
 		return TriggerClientEvent('ox_inventory:closeInventory', -1, true)
 	end
 
-	local inventory = Inventory(inv) --[[@as OxInventory?]]
+	inv = Inventory(inv) --[[@as OxInventory?]]
 
-	if not inventory then return end
+	if not inv then return end
 
 	for playerId in pairs(inv.openedBy) do
 		local playerInv = Inventory(playerId)
@@ -398,28 +365,15 @@ local function minimal(inv)
 	return inventory
 end
 
-local Items = require 'modules.items.server'
-
 ---@param inv inventory
----@param item table | string
+---@param item table
 ---@param count number
 ---@param metadata any
----@param slot number
----@return boolean, string | SlotWithItem | nil
+---@param slot any
 function Inventory.SetSlot(inv, item, count, metadata, slot)
 	inv = Inventory(inv) --[[@as OxInventory]]
 
-    if not inv?.slots then return false, 'invalid_inventory' end
-
-   	if type(count) ~= 'number' then return false, 'invalid_count' end
-
-    count = math.floor(count + 0.5)
-
-    if type(item) ~= 'table' then
-        item = Items(item)
-
-        if not item then return false, 'invalid_item' end
-    end
+	if not inv then return end
 
 	local currentSlot = inv.items[slot]
 	local newCount = currentSlot and currentSlot.count + count or count
@@ -441,23 +395,24 @@ function Inventory.SetSlot(inv, item, count, metadata, slot)
 	inv.items[slot] = currentSlot
 	inv.changed = true
 
-	return true, currentSlot
+	return currentSlot
 end
+
+local Items = require 'modules.items.server'
 
 CreateThread(function()
     Inventory.accounts = server.accounts
     TriggerEvent('ox_inventory:loadInventory', Inventory)
 end)
 
----@param inv inventory
 function Inventory.GetAccountItemCounts(inv)
-    local inventory = Inventory(inv)
+    inv = Inventory(inv)
 
-    if not inventory then return end
+    if not inv then return end
 
     local accounts = table.clone(server.accounts)
 
-	for _, v in pairs(inventory.items) do
+	for _, v in pairs(inv.items) do
 		if accounts[v.name] then
 			accounts[v.name] += v.count
 		end
@@ -601,7 +556,7 @@ end, true)
 ---@param slots number
 ---@param weight number
 ---@param maxWeight number
----@param owner? string | number | boolean
+---@param owner string | number | boolean
 ---@param items? table
 ---@param dbId? string | number
 ---@return OxInventory?
@@ -657,30 +612,30 @@ end
 function Inventory.Remove(inv)
 	inv = Inventory(inv) --[[@as OxInventory]]
 
-	if not inv then return end
+	if inv then
+		if inv.type == 'drop' then
+			TriggerClientEvent('ox_inventory:removeDrop', -1, inv.id)
+			Inventory.Drops[inv.id] = nil
+		elseif inv.player then
+			activeIdentifiers[inv.owner] = nil
+		end
 
-    if inv.type == 'drop' then
-        TriggerClientEvent('ox_inventory:removeDrop', -1, inv.id)
-        Inventory.Drops[inv.id] = nil
-    elseif inv.player then
-        activeIdentifiers[inv.owner] = nil
-    end
+        for playerId in pairs(inv.openedBy) do
+            if inv.id ~= playerId then
+                local target = Inventories[playerId]
 
-    for playerId in pairs(inv.openedBy) do
-        if inv.id ~= playerId then
-            local target = Inventories[playerId]
-
-            if target then
-                target:closeInventory()
+                if target then
+                    target:closeInventory()
+                end
             end
         end
-    end
 
-    if not inv.datastore and (inv.changed or inv.player) then
-        Inventory.Save(inv)
-    end
+        if not inv.datastore and inv.changed then
+            Inventory.Save(inv)
+        end
 
-    Inventories[inv.id] = nil
+		Inventories[inv.id] = nil
+	end
 end
 
 exports('RemoveInventory', Inventory.Remove)
@@ -846,7 +801,7 @@ end
 
 ---@param id string|number
 ---@param invType string
----@param owner? string | number | boolean
+---@param owner string | number | boolean
 function Inventory.Load(id, invType, owner)
     if not invType then return end
 
@@ -963,29 +918,24 @@ end
 ---@param item table | string
 ---@param count number
 ---@param metadata? table
----@return boolean? success, string|SlotWithItem|nil response
 function Inventory.SetItem(inv, item, count, metadata)
 	if type(item) ~= 'table' then item = Items(item) end
 
-	if not item then return false, 'invalid_item' end
-	if type(count) ~= 'number' then return false, 'invalid_count' end
+	if item and count >= 0 then
+		inv = Inventory(inv) --[[@as OxInventory]]
 
-	count = math.floor(count + 0.5)
-	if count < 0 then return false, 'negative_count' end
+		if inv then
+			inv.changed = true
+			local itemCount = Inventory.GetItem(inv, item.name, metadata, true) --[[@as number]]
 
-	inv = Inventory(inv) --[[@as OxInventory]]
-
-	if not inv then return false, 'invalid_inventory' end
-
-	inv.changed = true
-	local itemCount = Inventory.GetItem(inv, item.name, metadata, true) --[[@as number]]
-
-	if count > itemCount then
-		count -= itemCount
-		return Inventory.AddItem(inv, item.name, count, metadata)
-	elseif count < itemCount then
-		itemCount -= count
-		return Inventory.RemoveItem(inv, item.name, itemCount, metadata)
+			if count > itemCount then
+				count -= itemCount
+				return Inventory.AddItem(inv, item.name, count, metadata)
+			elseif count <= itemCount then
+				itemCount -= count
+				return Inventory.RemoveItem(inv, item.name, itemCount, metadata)
+			end
+		end
 	end
 end
 exports('SetItem', Inventory.SetItem)
@@ -1010,10 +960,8 @@ exports('GetCurrentWeapon', Inventory.GetCurrentWeapon)
 ---@param slotId number
 ---@return table? item
 function Inventory.GetSlot(inv, slotId)
-	if not inv or type(slotId) ~= 'number' then return end
-
 	inv = Inventory(inv) --[[@as OxInventory]]
-	local slot = inv and inv.items?[slotId]
+	local slot = inv and inv.items[slotId]
 
 	if slot and not Items.UpdateDurability(inv, slot, Items(slot.name), nil, os.time()) then
         return slot
@@ -1023,12 +971,9 @@ exports('GetSlot', Inventory.GetSlot)
 
 ---@param inv inventory
 ---@param slotId number
----@param durability number
 function Inventory.SetDurability(inv, slotId, durability)
-	if not inv or type(slotId) ~= 'number' or type(durability) ~= 'number' then return end
-
 	inv = Inventory(inv) --[[@as OxInventory]]
-	local slot = inv and inv.items?[slotId]
+	local slot = inv and inv.items[slotId]
 
 	if not slot then return end
 
@@ -1046,10 +991,8 @@ local Utils = require 'modules.utils.server'
 ---@param slotId number
 ---@param metadata { [string]: any }
 function Inventory.SetMetadata(inv, slotId, metadata)
-	if not inv or type(slotId) ~= 'number' then return end
-
 	inv = Inventory(inv) --[[@as OxInventory]]
-	local slot = inv and inv.items?[slotId]
+	local slot = inv and inv.items[slotId]
 
 	if not slot then return end
 
@@ -1149,10 +1092,6 @@ function Inventory.AddItem(inv, item, count, metadata, slot, cb)
 	if type(item) ~= 'table' then item = Items(item) end
 
 	if not item then return false, 'invalid_item' end
-	if type(count) ~= 'number' then return false, 'invalid_count' end
-
-	count = math.floor(count + 0.5)
-	if count <= 0 then return false, 'negative_count' end
 
 	inv = Inventory(inv) --[[@as OxInventory]]
 
@@ -1160,8 +1099,7 @@ function Inventory.AddItem(inv, item, count, metadata, slot, cb)
 
 	local toSlot, slotMetadata, slotCount
 	local success, response = false
-	local invokingResource = server.loglevel > 1 and GetInvokingResource()
-
+	count = math.floor(count + 0.5)
 	metadata = assertMetadata(metadata)
 
 	if slot then
@@ -1204,6 +1142,7 @@ function Inventory.AddItem(inv, item, count, metadata, slot, cb)
 
 	inv.changed = true
 
+	local invokingResource = server.loglevel > 1 and GetInvokingResource()
 	local toSlotType = type(toSlot)
 
 	if toSlotType == 'number' then
@@ -1359,107 +1298,83 @@ function Inventory.RemoveItem(inv, item, count, metadata, slot, ignoreTotal, str
 	if type(item) ~= 'table' then item = Items(item) end
 
 	if not item then return false, 'invalid_item' end
-	if type(count) ~= 'number' then return false, 'invalid_count' end
 
 	count = math.floor(count + 0.5)
-	if count <= 0 then return false, 'negative_count' end
 
-	inv = Inventory(inv) --[[@as OxInventory]]
+	if count > 0 then
+		inv = Inventory(inv) --[[@as OxInventory]]
 
-    if not inv?.slots then return false, 'invalid_inventory' end
+		if not inv?.slots then return false, 'invalid_inventory' end
 
-    if slot then
-        local slotItem = inv.items[slot]
+		metadata = assertMetadata(metadata)
+		if strict == nil then strict = true end
+		local itemSlots, totalCount = Inventory.GetItemSlots(inv, item, metadata, strict)
 
-        if not slotItem then
-            return false, 'no_item_in_slot'
-        end
+		if not itemSlots then return false end
 
-        if count > slotItem.count then
-            if not ignoreTotal then return false, 'not_enough_items_in_slot' end
+		if totalCount and count > totalCount then
+			if not ignoreTotal then return false, 'not_enough_items' end
 
-            count = slotItem.count
-        end
-    end
-
-	metadata = assertMetadata(metadata)
-	if strict == nil then strict = true end
-	local itemSlots, totalCount = Inventory.GetItemSlots(inv, item, metadata, strict)
-
-	if not itemSlots then return false end
-
-	if totalCount and count > totalCount then
-		if not ignoreTotal then return false, 'not_enough_items' end
-
-		count = totalCount
-	end
-
-	local removed, total, slots = 0, count, {}
-
-	if slot and itemSlots[slot] then
-		removed = count
-		local ok, result = Inventory.SetSlot(inv, item, -count, inv.items[slot].metadata, slot)
-
-		if not ok then
-		    error(('Failed to remove %sx %s from inventory-%s:slot-%s (%s).'):format(count, item.name, inv.id, slot, result))
+			count = totalCount
 		end
 
-		slots[#slots+1] = inv.items[slot] or slot
-	elseif itemSlots and totalCount > 0 then
-		for k, v in pairs(itemSlots) do
-			if removed < total then
-				if v == count then
-					TriggerClientEvent('ox_inventory:itemNotify', inv.id, { inv.items[k], 'ui_removed', v })
+		local removed, total, slots = 0, count, {}
 
-					removed = total
-					inv.weight -= inv.items[k].weight
-					inv.items[k] = nil
-					slots[#slots+1] = inv.items[k] or k
-				elseif v > count then
-					local ok, result = Inventory.SetSlot(inv, item, -count, inv.items[k].metadata, k)
+		if slot and itemSlots[slot] then
+			removed = count
+			Inventory.SetSlot(inv, item, -count, inv.items[slot].metadata, slot)
+			slots[#slots+1] = inv.items[slot] or slot
+		elseif itemSlots and totalCount > 0 then
+			for k, v in pairs(itemSlots) do
+				if removed < total then
+					if v == count then
+						TriggerClientEvent('ox_inventory:itemNotify', inv.id, { inv.items[k], 'ui_removed', v })
 
-					if not ok then
-					    error(('Failed to remove %sx %s from inventory-%s:slot-%s (%s).'):format(count, item.name, inv.id, k, result))
+						removed = total
+						inv.weight -= inv.items[k].weight
+						inv.items[k] = nil
+						slots[#slots+1] = inv.items[k] or k
+					elseif v > count then
+						Inventory.SetSlot(inv, item, -count, inv.items[k].metadata, k)
+						slots[#slots+1] = inv.items[k] or k
+						removed = total
+						count = v - count
+					else
+						TriggerClientEvent('ox_inventory:itemNotify', inv.id, { inv.items[k], 'ui_removed', v })
+
+						removed = removed + v
+						count = count - v
+						inv.weight -= inv.items[k].weight
+						inv.items[k] = nil
+						slots[#slots+1] = k
 					end
-
-					slots[#slots+1] = inv.items[k] or k
-					removed = total
-					count = v - count
-				else
-					TriggerClientEvent('ox_inventory:itemNotify', inv.id, { inv.items[k], 'ui_removed', v })
-
-					removed = removed + v
-					count = count - v
-					inv.weight -= inv.items[k].weight
-					inv.items[k] = nil
-					slots[#slots+1] = k
-				end
-			else break end
-		end
-	end
-
-	if removed > 0 then
-		inv.changed = true
-
-		if inv.player and server.syncInventory then
-			server.syncInventory(inv)
+				else break end
+			end
 		end
 
-		local array = table.create(#slots, 0)
+		if removed > 0 then
+			inv.changed = true
 
-		for k, v in pairs(slots) do
-			array[k] = {item = type(v) == 'number' and { slot = v } or v, inventory = inv.id}
+			if inv.player and server.syncInventory then
+				server.syncInventory(inv)
+			end
+
+			local array = table.create(#slots, 0)
+
+			for k, v in pairs(slots) do
+				array[k] = {item = type(v) == 'number' and { slot = v } or v, inventory = inv.id}
+			end
+
+			inv:syncSlotsWithClients(array, true)
+
+			local invokingResource = server.loglevel > 1 and GetInvokingResource()
+
+			if invokingResource then
+				lib.logger(inv.owner, 'removeItem', ('"%s" removed %sx %s from "%s"'):format(invokingResource, removed, item.name, inv.label))
+			end
+
+			return true
 		end
-
-		inv:syncSlotsWithClients(array, true)
-
-		local invokingResource = server.loglevel > 1 and GetInvokingResource()
-
-		if invokingResource then
-			lib.logger(inv.owner, 'removeItem', ('"%s" removed %sx %s from "%s"'):format(invokingResource, removed, item.name, inv.label))
-		end
-
-		return true
 	end
 
 	return false, 'not_enough_items'
@@ -1595,7 +1510,7 @@ AddEventHandler('ox_inventory:customDrop', CustomDrop)
 exports('CustomDrop', CustomDrop)
 
 exports('CreateDropFromPlayer', function(playerId)
-	local playerInventory = Inventory(playerId)
+	local playerInventory = Inventories[playerId]
 
 	if not playerInventory or not next(playerInventory.items) then return end
 
@@ -1640,11 +1555,11 @@ local function dropItem(source, playerInventory, fromData, data)
 	toData.count = data.count
 	toData.weight = Inventory.SlotWeight(Items(toData.name), toData)
 
-    if toData.weight > shared.dropweight then return end
+    if toData.weight > shared.playerweight then return end
 
     local dropId = generateInvId('drop')
 
-	local hooks <close> = TriggerEventHooks('swapItems', {
+	if not TriggerEventHooks('swapItems', {
 		source = source,
 		fromInventory = playerInventory.id,
 		fromSlot = fromData,
@@ -1655,10 +1570,7 @@ local function dropItem(source, playerInventory, fromData, data)
 		count = data.count,
         action = 'move',
         dropId = dropId,
-	})
-
-	if not hooks.success then return end
-	if Inventories[playerInventory.id] ~= playerInventory then hooks.success = false return end
+	}) then return end
 
     fromData.count -= data.count
     fromData.weight = Inventory.SlotWeight(Items(fromData.name), fromData)
@@ -1679,7 +1591,7 @@ local function dropItem(source, playerInventory, fromData, data)
 
 	local inventory = Inventory.Create(dropId, ('Drop %s'):format(dropId:gsub('%D', '')), 'drop', shared.dropslots, toData.weight, shared.dropweight, false, {[data.toSlot] = toData})
 
-	if not inventory then hooks.success = false return end
+	if not inventory then return end
 
 	inventory.coords = data.coords
 	Inventory.Drops[dropId] = {coords = inventory.coords, instance = data.instance}
@@ -1704,21 +1616,16 @@ local function dropItem(source, playerInventory, fromData, data)
 	}
 end
 
-local GetLocks = require 'modules.locks'
+local activeSlots = {}
 
 ---@param source number
 ---@param data SwapSlotData
 lib.callback.register('ox_inventory:swapItems', function(source, data)
-	if data.fromType ~= data.toType and data.toType ~= 'player' and data.fromType ~= 'player' then
-        Utils.LogExploit(source, 'swapItems', 'Triggered event with invalid data', true)
-        return
-    end
-
-	data.count = math.max(1, math.floor(data.count or 1))
+	if data.count < 1 then return end
 
 	local playerInventory = Inventory(source)
 
-	if not playerInventory or not playerInventory.open then return end
+	if not playerInventory then return end
 
 	local toInventory = (data.toType == 'player' and playerInventory) or Inventory(playerInventory.open)
 	local fromInventory = (data.fromType == 'player' and playerInventory) or Inventory(playerInventory.open)
@@ -1730,12 +1637,10 @@ lib.callback.register('ox_inventory:swapItems', function(source, data)
 
     if data.toType == 'inspect' or data.fromType == 'inspect' then return end
 
-    local activeSlots <close> = GetLocks({
-       	('inventory-%s:slot-%s'):format(fromInventory.id, data.fromSlot),
-        ('inventory-%s:slot-%s'):format(toInventory.id, data.toSlot)
-    })
+	local fromRef = ('%s:%s'):format(fromInventory.id, data.fromSlot)
+	local toRef = ('%s:%s'):format(toInventory.id, data.toSlot)
 
-	if not activeSlots then
+	if activeSlots[fromRef] or activeSlots[toRef] then
 		return false, {
 			{
 				item = toInventory.items[data.toSlot] or { slot = data.toSlot },
@@ -1753,13 +1658,6 @@ lib.callback.register('ox_inventory:swapItems', function(source, data)
 	local toOtherPlayer = toInventory.player and toInventory ~= playerInventory
 	local toData = toInventory.items[data.toSlot]
 
-	---@return boolean
-	local function partiesPresent()
-		return Inventories[playerInventory.id] == playerInventory
-			and Inventories[fromInventory.id] == fromInventory
-			and Inventories[toInventory.id] == toInventory
-	end
-
 	if not sameInventory and (fromInventory.type == 'policeevidence' or (toInventory.type == 'policeevidence' and toData)) then
 		local group, rank = server.hasGroup(playerInventory, shared.police)
 
@@ -1767,6 +1665,14 @@ lib.callback.register('ox_inventory:swapItems', function(source, data)
 			return false, 'evidence_cannot_take'
 		end
 	end
+
+	activeSlots[fromRef] = true
+	activeSlots[toRef] = true
+
+	local _ <close> = defer(function()
+		activeSlots[fromRef] = nil
+		activeSlots[toRef] = nil
+	end)
 
 	if toInventory and (data.toType == 'newdrop' or fromInventory ~= toInventory or data.fromSlot ~= data.toSlot) then
 		local fromData = fromInventory.items[data.fromSlot]
@@ -1789,7 +1695,7 @@ lib.callback.register('ox_inventory:swapItems', function(source, data)
         end
 
         if data.toType == 'newdrop' then
-            return dropItem(source, fromInventory, fromData, data)
+            return dropItem(source, playerInventory, fromData, data)
         end
 
 		if fromData then
@@ -1821,10 +1727,7 @@ lib.callback.register('ox_inventory:swapItems', function(source, data)
 
 				if not sameInventory then
 					if (toWeight <= toInventory.maxWeight and fromWeight <= fromInventory.maxWeight) then
-						local hooks <close> = TriggerEventHooks('swapItems', hookPayload)
-
-						if not hooks.success then return end
-						if not partiesPresent() then hooks.success = false return end
+						if not TriggerEventHooks('swapItems', hookPayload) then return end
 
 						if containerItem then
 							local toContainer = toInventory.type == 'container'
@@ -1833,7 +1736,6 @@ lib.callback.register('ox_inventory:swapItems', function(source, data)
 							local checkItem = toContainer and fromData.name or toData.name
 
 							if (whitelist and not whitelist[checkItem]) or (blacklist and blacklist[checkItem]) then
-								hooks.success = false
 								return
 							end
 
@@ -1857,39 +1759,32 @@ lib.callback.register('ox_inventory:swapItems', function(source, data)
 						end
 					else return false, 'cannot_carry' end
 				else
-					local hooks <close> = TriggerEventHooks('swapItems', hookPayload)
-
-					if not hooks.success then return end
-					if not partiesPresent() then hooks.success = false return end
+					if not TriggerEventHooks('swapItems', hookPayload) then return end
 
 					toData, fromData = Inventory.SwapSlots(fromInventory, toInventory, data.fromSlot, data.toSlot)
 				end
 
 			elseif toData and toData.name == fromData.name and table.matches(toData.metadata, fromData.metadata) then
-				local originalFromCount, originalToCount = fromData.count, toData.count
-				local fromCount, toCount = originalFromCount - data.count, originalToCount + data.count
-				local originalFromWeight = fromData.weight
-
-				fromData.count, toData.count = fromCount, toCount
-				local fromSlotWeight = Inventory.SlotWeight(Items(fromData.name), fromData)
+				-- Stack items
+				toData.count += data.count
+				fromData.count -= data.count
 				local toSlotWeight = Inventory.SlotWeight(Items(toData.name), toData)
-				fromData.count, toData.count = originalFromCount, originalToCount
-
 				local totalWeight = toInventory.weight - toData.weight + toSlotWeight
 
 				if fromInventory.type == 'container' or sameInventory or totalWeight <= toInventory.maxWeight then
 					hookPayload.action = 'stack'
 
-					local hooks <close> = TriggerEventHooks('swapItems', hookPayload)
+					if not TriggerEventHooks('swapItems', hookPayload) then
+						toData.count -= data.count
+						fromData.count += data.count
+						return
+					end
 
-					if not hooks.success then return end
-					if not partiesPresent() then hooks.success = false return end
-
-					fromData.count, toData.count = fromCount, toCount
+					local fromSlotWeight = Inventory.SlotWeight(Items(fromData.name), fromData)
 					toData.weight = toSlotWeight
 
 					if not sameInventory then
-						fromInventory.weight = fromInventory.weight - originalFromWeight + fromSlotWeight
+						fromInventory.weight = fromInventory.weight - fromData.weight + fromSlotWeight
 						toInventory.weight = totalWeight
 
 						if container then
@@ -1909,6 +1804,8 @@ lib.callback.register('ox_inventory:swapItems', function(source, data)
 
 					fromData.weight = fromSlotWeight
 				else
+					toData.count -= data.count
+					fromData.count += data.count
 					return false, 'cannot_carry'
 				end
 			elseif data.count <= fromData.count then
@@ -1921,10 +1818,7 @@ lib.callback.register('ox_inventory:swapItems', function(source, data)
 				if fromInventory.type == 'container' or sameInventory or (toInventory.weight + toData.weight <= toInventory.maxWeight) then
 					hookPayload.action = 'move'
 
-					local hooks <close> = TriggerEventHooks('swapItems', hookPayload)
-
-					if not hooks.success then return end
-					if not partiesPresent() then hooks.success = false return end
+					if not TriggerEventHooks('swapItems', hookPayload) then return end
 
 					if not sameInventory then
 						local toContainer = toInventory.type == 'container'
@@ -1935,7 +1829,6 @@ lib.callback.register('ox_inventory:swapItems', function(source, data)
 								local blacklist = Items.containers[containerItem.name]?.blacklist
 
 								if (whitelist and not whitelist[fromData.name]) or (blacklist and blacklist[fromData.name]) then
-									hooks.success = false
 									return
 								end
 							end
@@ -2026,6 +1919,12 @@ lib.callback.register('ox_inventory:swapItems', function(source, data)
                 end
             end)
 
+			local resp
+
+			if next(items) then
+				resp = { weight = playerInventory.weight, items = items }
+			end
+
 			if server.syncInventory then
 				if fromInventory.player then
 					server.syncInventory(fromInventory)
@@ -2058,31 +1957,31 @@ lib.callback.register('ox_inventory:swapItems', function(source, data)
 				end
 			end
 
-			return containerItem and containerItem.weight or true, nil, weaponSlot
+			return containerItem and containerItem.weight or true, resp, weaponSlot
 		end
 	end
 end)
 
 function Inventory.Confiscate(source)
-	local inv = Inventory(source)
+	local inv = Inventories[source]
 
-	if not inv or not inv.player then return end
+	if inv?.player then
+		db.saveStash(inv.owner, inv.owner, json.encode(minimal(inv)))
+		table.wipe(inv.items)
+		inv.weight = 0
+		inv.changed = true
 
-	db.saveStash(inv.owner, inv.owner, json.encode(minimal(inv)))
-	table.wipe(inv.items)
-	inv.weight = 0
-	inv.changed = true
+		TriggerClientEvent('ox_inventory:inventoryConfiscated', inv.id)
 
-	TriggerClientEvent('ox_inventory:inventoryConfiscated', inv.id)
-
-	if server.syncInventory then server.syncInventory(inv) end
+		if server.syncInventory then server.syncInventory(inv) end
+	end
 end
 exports('ConfiscateInventory', Inventory.Confiscate)
 
 function Inventory.Return(source)
-	local inv = Inventory(source)
+	local inv = Inventories[source]
 
-	if not inv or not inv.player then return end
+	if not inv?.player then return end
 
 	local items = MySQL.scalar.await('SELECT data FROM ox_inventory WHERE name = ?', { inv.owner })
 
@@ -2190,7 +2089,7 @@ function Inventory.Clear(inv, keep)
 			playerInv:closeInventory()
 		end
 
-		inv:openInventory()
+		inv:openInventory(inv)
 
 		return
 	end
@@ -2236,12 +2135,10 @@ function Inventory.GetSlotForItem(inv, itemName, metadata)
 	for i = 1, inventory.slots do
 		local slotData = items[i]
 
-		if not slotData and not emptySlot then
-			emptySlot = i
-		end
-
 		if item.stack and slotData and slotData.name == item.name and table.matches(slotData.metadata, metadata) then
 			return i
+		elseif not item.stack and not slotData and not emptySlot then
+			emptySlot = i
 		end
 	end
 
@@ -2511,14 +2408,12 @@ RegisterServerEvent('ox_inventory:closeInventory', function()
 end)
 
 local function giveItem(playerId, slot, target, count)
-	local fromInventory = Inventory(playerId)
-	local toInventory = Inventory(target)
+	local fromInventory = Inventories[playerId]
+	local toInventory = Inventories[target]
 
-	if not fromInventory or not toInventory then return end
+	if count <= 0 then count = 1 end
 
-	count = math.max(1, math.floor(count or 1))
-
-	if toInventory.player then
+	if toInventory?.player then
 		local data = fromInventory.items[slot]
 
 		if not data then return end
@@ -2536,19 +2431,22 @@ local function giveItem(playerId, slot, target, count)
 		end
 
 		local toSlot = Inventory.GetSlotForItem(toInventory, data.name, data.metadata)
+		local fromRef = ('%s:%s'):format(fromInventory.id, slot)
+		local toRef = ('%s:%s'):format(toInventory.id, toSlot)
 
-		if not toSlot then return { 'cannot_give', count, data.label } end
-
-        local activeSlots <close> = GetLocks({
-            ('inventory-%s:slot-%s'):format(fromInventory.id, slot),
-            ('inventory-%s:slot-%s'):format(toInventory.id, toSlot)
-        })
-
-		if not activeSlots then
+		if activeSlots[fromRef] or activeSlots[toRef] then
 			return { 'cannot_give', count, data.label }
 		end
 
-		local hooks <close> = TriggerEventHooks('swapItems', {
+		activeSlots[fromRef] = true
+		activeSlots[toRef] = true
+
+		local _ <close> = defer(function()
+			activeSlots[fromRef] = nil
+			activeSlots[toRef] = nil
+		end)
+
+		if TriggerEventHooks('swapItems', {
 			source = fromInventory.id,
 			fromInventory = fromInventory.id,
 			fromType = fromInventory.type,
@@ -2557,9 +2455,8 @@ local function giveItem(playerId, slot, target, count)
 			count = count,
 			action = 'give',
 			fromSlot = data,
-		})
-
-		if hooks.success then
+		}) then
+			---@todo manually call swapItems or something?
 			if Inventory.AddItem(toInventory, item, count, data.metadata, toSlot) then
 				if Inventory.RemoveItem(fromInventory, item, count, data.metadata, slot) then
 					if server.loglevel > 0 then
@@ -2567,10 +2464,6 @@ local function giveItem(playerId, slot, target, count)
 					end
 
 					return
-				else
-					hooks.success = false
-
-					Inventory.RemoveItem(toInventory, item, count, data.metadata, toSlot)
 				end
 			end
 		end
@@ -2583,7 +2476,7 @@ lib.callback.register('ox_inventory:giveItem', giveItem)
 RegisterServerEvent('ox_inventory:giveItem', function(...) giveItem(source, ...) end)
 
 local function updateWeapon(source, action, value, slot, specialAmmo)
-	local inventory = Inventory(source)
+	local inventory = Inventories[source]
 
 	if not inventory then return end
 
@@ -2592,9 +2485,9 @@ local function updateWeapon(source, action, value, slot, specialAmmo)
 		return
 	end
 
-	local vtype = type(value)
+	local type = type(value)
 
-	if vtype == 'table' and action == 'component' then
+	if type == 'table' and action == 'component' then
 		local item = inventory.items[value.slot]
 
 		if item then
@@ -2617,7 +2510,6 @@ local function updateWeapon(source, action, value, slot, specialAmmo)
 		end
 	else
 		if not slot then slot = inventory.weapon end
-
 		local weapon = inventory.items[slot]
 
 		if weapon and weapon.metadata then
@@ -2626,10 +2518,6 @@ local function updateWeapon(source, action, value, slot, specialAmmo)
 			if not item.weapon then
 				inventory.weapon = nil
 				return
-			end
-
-			if vtype == 'number' and value < 0 then
-				value = 0
 			end
 
 			if action == 'load' and weapon.metadata.durability > 0 then
@@ -2644,12 +2532,12 @@ local function updateWeapon(source, action, value, slot, specialAmmo)
 			elseif action == 'throw' then
 				if not Inventory.RemoveItem(inventory, weapon.name, 1, weapon.metadata, weapon.slot) then return end
 			elseif action == 'component' then
-				if vtype == 'number' then
+				if type == 'number' then
 					if not Inventory.AddItem(inventory, weapon.metadata.components[value], 1) then return false end
 
 					table.remove(weapon.metadata.components, value)
 					weapon.weight = Inventory.SlotWeight(item, weapon)
-				elseif vtype == 'string' then
+				elseif type == 'string' then
 					local component = inventory.items[tonumber(value)]
 
 					if not Inventory.RemoveItem(inventory, component.name, 1) then return false end
@@ -2659,16 +2547,15 @@ local function updateWeapon(source, action, value, slot, specialAmmo)
 				end
 			elseif action == 'ammo' then
 				if item.hash == `WEAPON_FIREEXTINGUISHER` or item.hash == `WEAPON_PETROLCAN` or item.hash == `WEAPON_HAZARDCAN` or item.hash == `WEAPON_FERTILIZERCAN` then
-                    local safeValue = math.max(0, math.min(100, math.floor(value)))
-                    weapon.metadata.durability = safeValue
-                    weapon.metadata.ammo = safeValue
+					weapon.metadata.durability = math.floor(value)
+					weapon.metadata.ammo = weapon.metadata.durability
 				elseif value < weapon.metadata.ammo then
 					local durability = Items(weapon.name).durability * math.abs((weapon.metadata.ammo or 0.1) - value)
 					weapon.metadata.ammo = value
 					weapon.metadata.durability = weapon.metadata.durability - durability
 					weapon.weight = Inventory.SlotWeight(item, weapon)
 				end
-			elseif action == 'melee' then
+			elseif action == 'melee' and value > 0 then
 				weapon.metadata.durability = weapon.metadata.durability - ((Items(weapon.name).durability or 1) * value)
 			end
 
@@ -2702,7 +2589,7 @@ end)
 lib.callback.register('ox_inventory:removeAmmoFromWeapon', function(source, slot)
 	local inventory = Inventory(source)
 
-	if not inventory or inventory.usingItem then return end
+	if not inventory then return end
 
 	local slotData = inventory.items[slot]
 
@@ -2711,10 +2598,8 @@ lib.callback.register('ox_inventory:removeAmmoFromWeapon', function(source, slot
 	local item = Items(slotData.name)
 
 	if not item or not item.ammoname then return end
-	local specialAmmo = slotData.metadata.specialAmmo and { type = slotData.metadata.specialAmmo } or nil
 
-
-	if Inventory.AddItem(inventory, item.ammoname, slotData.metadata.ammo, specialAmmo) then
+	if Inventory.AddItem(inventory, item.ammoname, slotData.metadata.ammo, { type = slotData.metadata.specialAmmo or nil }) then
 		slotData.metadata.ammo = 0
 		slotData.weight = Inventory.SlotWeight(item, slotData)
 
@@ -2774,7 +2659,6 @@ end
 ---@param owner? string|number|boolean
 ---@param groups? table<string, number>
 ---@param coords? vector3|table<vector3>
----@param instance? string|number
 --- For simple integration with other resources that want to create valid stashes.
 --- This needs to be triggered before a player can open a stash.
 --- ```
@@ -2785,7 +2669,7 @@ end
 ---
 --- groups: { ['police'] = 0 }
 --- ```
-local function registerStash(name, label, slots, maxWeight, owner, groups, coords, instance)
+local function registerStash(name, label, slots, maxWeight, owner, groups, coords)
 	name, slots, maxWeight, coords = checkStashProperties({
 		name = name,
 		slots = slots,
@@ -2807,7 +2691,6 @@ local function registerStash(name, label, slots, maxWeight, owner, groups, coord
 				stash.maxWeight = maxWeight or stash.maxWeight
 				stash.groups = groups or stash.groups
 				stash.coords = coords or stash.coords
-				stash.instance = instance or stash.instance
 			end
 		end
 	end
@@ -2819,8 +2702,7 @@ local function registerStash(name, label, slots, maxWeight, owner, groups, coord
 		slots = slots,
 		maxWeight = maxWeight,
 		groups = groups,
-		coords = coords,
-		instance = instance
+		coords = coords
 	}
 end
 
@@ -2837,7 +2719,6 @@ function Inventory.CreateTemporaryStash(properties)
 
 	inventory.items, inventory.weight = generateItems(inventory, 'drop', properties.items)
 	inventory.coords = coords
-	inventory.instance = properties.instance
 
 	return inventory.id
 end

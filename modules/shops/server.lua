@@ -2,7 +2,6 @@ if not lib then return end
 
 local Items = require 'modules.items.server'
 local Inventory = require 'modules.inventory.server'
-local TriggerEventHooks = require 'modules.hooks.server'
 local Shops = {}
 local locations = shared.target and 'targets' or 'locations'
 
@@ -119,9 +118,9 @@ exports('RegisterShop', function(shopType, shopDetails)
 end)
 
 lib.callback.register('ox_inventory:openShop', function(source, data)
-	local playerInv, shop = Inventory(source)
+	local left, shop = Inventory(source)
 
-	if not playerInv then return end
+	if not left then return end
 
 	if data then
 		shop = Shops[data.type]
@@ -137,7 +136,7 @@ lib.callback.register('ox_inventory:openShop', function(source, data)
 		---@cast shop OxShop
 
 		if shop.groups then
-			local group = server.hasGroup(playerInv, shop.groups)
+			local group = server.hasGroup(left, shop.groups)
 			if not group then return end
 		end
 
@@ -145,30 +144,12 @@ lib.callback.register('ox_inventory:openShop', function(source, data)
 			return
 		end
 
-		local shopType, shopId = shop.id:match('^(.-) (%d+)$')
-
-        local hookPayload = {
-            source = source,
-            shopId = shopId or shop.id,
-			shopType = shopType or shop.id,
-            label = shop.label,
-            slots = shop.slots,
-            items = shop.items,
-            groups = shop.groups,
-            coords = shop.coords,
-            distance = shop.distance
-        }
-
-        local hooks <close> = TriggerEventHooks('openShop', hookPayload)
-
-		if not hooks.success then return end
-
 		---@diagnostic disable-next-line: assign-type-mismatch
-		playerInv:openInventory(playerInv)
-		playerInv.currentShop = shop.id
+		left:openInventory(left)
+		left.currentShop = shop.id
 	end
 
-	return { label = playerInv.label, type = playerInv.type, slots = playerInv.slots, weight = playerInv.weight, maxWeight = playerInv.maxWeight }, shop
+	return { label = left.label, type = left.type, slots = left.slots, weight = left.weight, maxWeight = left.maxWeight }, shop
 end)
 
 local function canAffordItem(inv, currency, price)
@@ -183,6 +164,8 @@ end
 local function removeCurrency(inv, currency, price)
 	Inventory.RemoveItem(inv, currency, price)
 end
+
+local TriggerEventHooks = require 'modules.hooks.server'
 
 local function isRequiredGrade(grade, rank)
 	if type(grade) == "table" then
@@ -199,7 +182,7 @@ end
 
 lib.callback.register('ox_inventory:buyItem', function(source, data)
 	if data.toType == 'player' then
-		data.count = math.max(1, math.floor(data.count or 1))
+		if data.count == nil then data.count = 1 end
 
 		local playerInv = Inventory(source)
 
@@ -217,7 +200,7 @@ lib.callback.register('ox_inventory:buyItem', function(source, data)
 
 		if fromData then
 			if fromData.count then
-				if fromData.count < 1 then
+				if fromData.count == 0 then
 					return false, false, { type = 'error', description = locale('shop_nostock') }
 				elseif data.count > fromData.count then
 					data.count = fromData.count
@@ -259,11 +242,7 @@ lib.callback.register('ox_inventory:buyItem', function(source, data)
 					return false, false, canAfford
 				end
 
-				if fromData.count then
-					fromData.count -= count
-				end
-
-				local hooks <close> = TriggerEventHooks('buyItem', {
+				if not TriggerEventHooks('buyItem', {
 					source = source,
 					shopType = shopType,
 					shopId = shopId,
@@ -276,18 +255,15 @@ lib.callback.register('ox_inventory:buyItem', function(source, data)
 					price = fromData.price,
 					totalPrice = price,
 					currency = currency,
-				})
+				}) then return false end
 
-				if not hooks.success or not Inventory.SetSlot(playerInv, fromItem, count, metadata, data.toSlot) then
-					if fromData.count then
-						fromData.count += count
-					end
-
-					return false
-				end
-
+				Inventory.SetSlot(playerInv, fromItem, count, metadata, data.toSlot)
 				playerInv.weight = newWeight
 				removeCurrency(playerInv, currency, price)
+
+				if fromData.count then
+					shop.items[data.fromSlot].count = fromData.count - count
+				end
 
 				if server.syncInventory then server.syncInventory(playerInv) end
 
